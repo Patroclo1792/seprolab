@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEPROLAB · Control de equipos detenidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --tinta:#2B2B2B; --lienzo:#F1F3F0; --panel:#FFF; --linea:#DCE1DB; --tenue:#7A827B; --radio:3px;
+    --mgi:#1B9E47; --lab:#35678C; --log:#8A5A3B; --cli:#C08209; --fin:#8A928B; --rojo:#B3452A;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Barlow',system-ui,sans-serif;background:var(--lienzo);color:var(--tinta);font-size:14px;
+    -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  button[disabled]{cursor:not-allowed;opacity:.4}
+  input,select,textarea{font-family:inherit;font-size:14px;color:var(--tinta)}
+  a{color:inherit}
+  ::selection{background:var(--mgi);color:#fff}
+  .semi{font-family:'Barlow Semi Condensed',sans-serif}
+  .topbar{background:var(--tinta);color:#fff;display:flex;align-items:center;gap:8px;padding:0 13px;height:52px;flex:0 0 auto}
+  .logo{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:21px;letter-spacing:.09em;white-space:nowrap}
+  .logo b{color:var(--mgi)}
+  .sub{font-family:'Barlow Semi Condensed',sans-serif;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#9AA39B;white-space:nowrap}
+  .nav{display:flex;gap:2px;margin-left:10px;background:#3A3A3A;border-radius:var(--radio);padding:2px}
+  .nav button{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9AA39B;padding:5px 11px;border-radius:2px}
+  .nav button.on{background:var(--panel);color:var(--tinta)}
+  .buscador{margin-left:auto;display:flex;align-items:center;gap:6px;background:#3A3A3A;border:1px solid #4A4A4A;border-radius:var(--radio);padding:0 9px;height:31px;width:140px}
+  .buscador input{background:none;border:none;outline:none;color:#fff;width:100%;font-size:13px}
+  .sesion{display:flex;align-items:center;gap:6px;background:#3A3A3A;border:1px solid #4A4A4A;border-radius:var(--radio);height:31px;padding:0 8px}
+  .btn-p{background:var(--mgi);color:#fff;height:31px;padding:0 11px;border-radius:var(--radio);font-weight:600;font-size:13px;white-space:nowrap}
+  .btn-p:hover:not([disabled]){background:#1FA951}
+  .btn-i{border:1px solid #4A4A4A;color:#C7CDC8;height:31px;padding:0 9px;border-radius:var(--radio);font-size:12.5px;font-weight:600;white-space:nowrap}
+  .btn-i:hover:not([disabled]){border-color:#6B726C;color:#fff}
+  :focus-visible{outline:2px solid #1FA951;outline-offset:2px}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--linea);border-bottom:1px solid var(--linea);flex:0 0 auto}
+  .kpi{background:var(--panel);padding:9px 14px 10px}
+  .kpi .rot{font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tenue);margin-bottom:2px}
+  .kpi .val{font-family:'Barlow Condensed',sans-serif;font-size:25px;font-weight:700;line-height:1}
+  .kpi .val small{font-size:12.5px;color:var(--tenue);font-weight:600;margin-left:3px}
+  .kpi .pie{font-size:11px;color:var(--tenue);margin-top:2px}
+  .kpi.alerta .val{color:var(--rojo)}
+  .filtros{display:flex;align-items:center;gap:8px;padding:7px 14px;background:var(--panel);border-bottom:1px solid var(--linea);flex-wrap:wrap;flex:0 0 auto}
+  .filtros label{font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tenue)}
+  .filtros select{border:1px solid var(--linea);border-radius:var(--radio);height:27px;padding:0 5px;background:#fff;font-size:12.5px}
+  .conteo{margin-left:auto;font-size:12px;color:var(--tenue)}
+  .tablero{flex:1 1 auto;display:grid;grid-template-columns:repeat(11,minmax(206px,1fr));gap:1px;background:var(--linea);overflow-x:auto;min-height:0}
+  .col{background:var(--lienzo);display:flex;flex-direction:column;min-height:0}
+  .col-cab{padding:8px 10px 7px;background:var(--panel);border-top:3px solid var(--c)}
+  .col-cab .l1{display:flex;align-items:center;gap:5px}
+  .col-cab h2{font-family:'Barlow Condensed',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+  .col-cab .n{margin-left:auto;font-family:'Barlow Condensed',sans-serif;font-weight:700;color:var(--tenue)}
+  .area{font-family:'Barlow Semi Condensed',sans-serif;font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;padding:1px 5px;border-radius:2px;color:#fff;background:var(--c)}
+  .col-cab .t2{font-size:10.5px;color:var(--tenue);margin-top:2px;line-height:1.3}
+  .col-cuerpo{padding:8px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:7px}
+  .vacio{border:1px dashed var(--linea);border-radius:var(--radio);padding:12px;text-align:center;font-size:11.5px;color:var(--tenue)}
+  .tarjeta{background:var(--panel);border:1px solid var(--linea);border-left:3px solid var(--c);border-radius:var(--radio);padding:8px 9px;text-align:left;width:100%;transition:box-shadow .12s,transform .12s}
+  .tarjeta:hover{box-shadow:0 2px 8px rgba(43,43,43,.1);transform:translateY(-1px)}
+  .t1l{display:flex;align-items:center;gap:4px;margin-bottom:3px;flex-wrap:wrap}
+  .folio{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600;font-size:11.5px;letter-spacing:.05em;color:var(--tenue)}
+  .chip{font-family:'Barlow Semi Condensed',sans-serif;font-size:9px;letter-spacing:.09em;text-transform:uppercase;font-weight:600;padding:1px 5px;border-radius:2px;border:1px solid}
+  .chip.alta{color:#B3452A;border-color:#E8C4B8;background:#FBEFEB}
+  .chip.media{color:#8A6A08;border-color:#EADCA8;background:#FCF6E4}
+  .chip.baja{color:#5F6860;border-color:#DDE1DC;background:#F4F5F3}
+  .chip.lab{color:#27506E;border-color:#BFD2E0;background:#EFF4F8;letter-spacing:.06em}
+  .chip.re{color:#5A5060;border-color:#CFC9D6;background:#F4F2F6}
+  .marca{font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:#5B635C;display:block;margin-bottom:1px}
+  .t-eq{font-weight:600;font-size:13px;line-height:1.28;margin-bottom:2px}
+  .t-fa{font-size:12px;color:#5B635C;line-height:1.3;margin-bottom:5px}
+  .t-me{font-size:11px;color:var(--tenue);margin-bottom:6px}
+  .t-me b{color:#5B635C;font-weight:600}
+  .t-mod{font-size:10px;color:var(--tenue);margin-bottom:6px;font-style:italic}
+  .imput{display:flex;align-items:center;gap:6px}
+  .pila{flex:1;height:7px;display:flex;background:#E7EAE6;overflow:hidden}
+  .pila span{display:block;height:100%}
+  .pila .s-mgi{background:var(--mgi)}.pila .s-lab{background:var(--lab)}
+  .pila .s-log{background:repeating-linear-gradient(45deg,var(--log) 0 3px,#B98A6B 3px 6px)}
+  .pila .s-cli{background:repeating-linear-gradient(45deg,var(--cli) 0 3px,#E0B65E 3px 6px)}
+  .pila .viva{box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+  .tot{font-family:'Barlow Semi Condensed',sans-serif;font-size:11px;font-weight:600;color:#5B635C;width:52px;text-align:right;flex:0 0 auto}
+  .tot.largo{color:var(--rojo)}
+  .dash{flex:1 1 auto;overflow-y:auto;padding:16px 18px 30px;min-height:0}
+  .dash h2{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;border-bottom:2px solid var(--tinta);padding-bottom:4px;margin:0 0 12px;display:flex;align-items:center}
+  .dash h2 span{margin-left:auto;font-family:'Barlow',sans-serif;font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--tenue)}
+  .dash section{margin-bottom:24px}
+  .tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(226px,1fr));gap:10px}
+  .kv{background:var(--panel);border:1px solid var(--linea);border-top:3px solid var(--c);border-radius:var(--radio);padding:11px 12px;text-align:left;transition:box-shadow .12s}
+  .kv:hover{box-shadow:0 2px 10px rgba(43,43,43,.1)}
+  .kv .du{font-family:'Barlow Semi Condensed',sans-serif;font-size:9px;letter-spacing:.11em;text-transform:uppercase;font-weight:600;color:#fff;background:var(--c);padding:1px 5px;border-radius:2px}
+  .kv .nb{font-size:12.5px;font-weight:600;margin:6px 0 3px;line-height:1.25}
+  .kv .vl{font-family:'Barlow Condensed',sans-serif;font-size:29px;font-weight:700;line-height:1}
+  .kv .vl.mal{color:var(--rojo)}
+  .kv .fo{font-family:'Barlow Semi Condensed',sans-serif;font-size:11px;color:var(--tenue);margin-top:4px;line-height:1.35}
+  .kv .mu{font-size:11px;color:var(--tenue);margin-top:5px;padding-top:5px;border-top:1px dashed var(--linea)}
+  .kv .mu b{color:var(--mgi);font-weight:600}
+  .barras{background:var(--panel);border:1px solid var(--linea);border-radius:var(--radio);padding:13px 14px}
+  .fila-b{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .fila-b:last-child{margin-bottom:0}
+  .fila-b .et{font-family:'Barlow Semi Condensed',sans-serif;font-size:11.5px;font-weight:600;letter-spacing:.05em;width:110px;flex:0 0 auto;text-transform:uppercase}
+  .fila-b .rb{flex:1;height:16px;background:#EEF1EE;position:relative}
+  .fila-b .rb i{position:absolute;left:0;top:0;bottom:0;background:var(--lab)}
+  .fila-b .rb i.mgi{background:var(--mgi)}.fila-b .rb i.log{background:var(--log)}
+  .fila-b .rb .mk{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--rojo)}
+  .fila-b .nm{font-family:'Barlow Semi Condensed',sans-serif;font-size:11.5px;font-weight:600;width:64px;text-align:right;flex:0 0 auto;color:#5B635C}
+  .tabla{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--panel)}
+  .tabla th{font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--tenue);text-align:left;padding:6px 9px;border-bottom:2px solid var(--tinta);white-space:nowrap}
+  .tabla td{padding:7px 9px;border-bottom:1px solid var(--linea);vertical-align:top}
+  .tabla tr.mal{background:#FCF4F1}
+  .tabla .fila{font-family:'Barlow Semi Condensed',sans-serif;color:var(--tenue);font-weight:600}
+  .tabla .est{font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .tabla .est.ok{color:var(--mgi)}.tabla .est.err{color:var(--rojo)}
+  .tabla .motivo{font-size:11.5px;color:var(--rojo);line-height:1.35}
+  .tabla .num{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600}
+  .marco{border:1px solid var(--linea);border-radius:var(--radio);overflow:hidden}
+  .rutas{display:flex;flex-wrap:wrap;gap:7px}
+  .ruta{font-family:'Barlow Semi Condensed',sans-serif;font-size:12px;font-weight:600;border:1px solid var(--linea);background:var(--panel);border-radius:2px;padding:5px 9px}
+  .ruta b{color:var(--log)}
+  .velo{position:fixed;inset:0;background:rgba(43,43,43,.35);opacity:0;pointer-events:none;transition:opacity .16s;z-index:40}
+  .velo.on{opacity:1;pointer-events:auto}
+  .cajon{position:fixed;top:0;right:0;bottom:0;width:min(620px,100%);background:var(--panel);z-index:50;box-shadow:-6px 0 24px rgba(43,43,43,.18);transform:translateX(100%);transition:transform .2s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+  .cajon.on{transform:none}
+  .cajon-cab{padding:13px 17px 11px;border-bottom:1px solid var(--linea);border-top:4px solid var(--c)}
+  .cajon-cab .l1{display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap}
+  .cerrar{margin-left:auto;font-size:19px;line-height:1;color:var(--tenue);padding:1px 6px;border-radius:var(--radio)}
+  .cerrar:hover{background:var(--lienzo);color:var(--tinta)}
+  .cajon-cab h3{font-size:16.5px;font-weight:600;line-height:1.3}
+  .cajon-cab .sub2{font-size:12.5px;color:var(--tenue);margin-top:2px}
+  .cuerpo{overflow-y:auto;flex:1;padding:15px 17px 26px}
+  .auditoria{background:var(--lienzo);border-left:3px solid var(--tinta);border-radius:2px;padding:7px 10px;margin-bottom:16px;font-size:12px}
+  .auditoria b{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600;letter-spacing:.03em}
+  .auditoria span{color:var(--tenue)}
+  .seccion{font-family:'Barlow Condensed',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding-bottom:4px;margin:0 0 10px;border-bottom:2px solid var(--tinta);display:flex;align-items:center}
+  .seccion span{margin-left:auto;font-family:'Barlow',sans-serif;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--tenue)}
+  .rejilla{display:grid;grid-template-columns:1fr 1fr;gap:10px 15px;margin-bottom:17px}
+  .campo .rot{font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tenue)}
+  .campo .dato{font-size:13.5px;font-weight:500}
+  .desglose{margin-bottom:18px}.desglose .pila{height:14px;margin-bottom:8px}
+  .leyenda{display:flex;gap:13px;flex-wrap:wrap;font-size:12px}
+  .leyenda i{width:9px;height:9px;display:inline-block;margin-right:5px;vertical-align:middle}
+  .leyenda b{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600}
+  .vida{margin-bottom:18px}
+  .hito{display:flex;gap:9px;padding-bottom:11px}.hito:last-child{padding-bottom:0}
+  .riel{width:10px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
+  .punto{width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid var(--pc);margin-top:4px;flex:0 0 auto}
+  .hecho .punto{background:var(--pc)}
+  .hilo{width:2px;flex:1;background:var(--linea);margin-top:2px}.hecho .hilo{background:var(--pc)}
+  .hito .t1{font-size:13px;font-weight:600;line-height:1.3}.pend .t1{color:var(--tenue);font-weight:500}
+  .hito .t2{font-size:11.5px;color:var(--tenue);margin-top:1px}
+  .adj-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+  .adj{border:1px solid var(--linea);border-top:3px solid var(--c);border-radius:var(--radio);padding:9px}
+  .adj h4{font-family:'Barlow Condensed',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+  .adj .q{font-size:11px;color:var(--tenue);margin-bottom:8px;line-height:1.35}
+  .arch{display:flex;align-items:center;gap:6px;padding:5px 6px;background:var(--lienzo);border-radius:2px;margin-bottom:5px}
+  .arch .ic{font-family:'Barlow Semi Condensed',sans-serif;font-size:9px;font-weight:700;color:#fff;background:var(--c);padding:2px 4px;border-radius:2px;flex:0 0 auto}
+  .arch .nm{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .arch .mt{font-size:10.5px;color:var(--tenue);flex:0 0 auto}
+  .arch .ver{font-family:'Barlow Semi Condensed',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--c);color:var(--c);border-radius:2px;padding:2px 6px;text-decoration:none;flex:0 0 auto;background:#fff}
+  .arch .ver:hover{background:var(--c);color:#fff}
+  .arch .ver.off{border-color:var(--linea);color:var(--tenue);pointer-events:none;opacity:.6}
+  .subir{display:block;width:100%;border:1px dashed var(--linea);border-radius:2px;padding:7px;text-align:center;font-size:12px;font-weight:600;color:var(--c);background:#fff}
+  .subir:hover:not([disabled]){border-color:var(--c);background:var(--lienzo)}
+  .adj .sin{font-size:11.5px;color:var(--tenue);padding:4px 0 8px}
+  .bit{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+  .nota{border-left:2px solid var(--c);padding:1px 0 1px 9px}
+  .nota .cab{display:flex;gap:6px;align-items:baseline;font-size:11px;color:var(--tenue)}
+  .nota .cab b{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600;color:#5B635C}
+  .nota .cue{font-size:13px;line-height:1.42;margin-top:1px}
+  .acciones{display:flex;flex-wrap:wrap;gap:6px}
+  .btn-a{border:1px solid var(--linea);background:#fff;border-radius:var(--radio);height:31px;padding:0 12px;font-size:12.5px;font-weight:600}
+  .btn-a:hover:not([disabled]){border-color:var(--c);color:var(--c)}
+  .btn-a.solido{background:var(--c);border-color:var(--c);color:#fff}
+  .btn-a.solido:hover:not([disabled]){filter:brightness(1.1);color:#fff}
+  .btn-a.peligro{color:var(--rojo)}.btn-a.peligro:hover:not([disabled]){border-color:var(--rojo)}
+  .nopuede{font-size:12px;color:var(--tenue);line-height:1.4;padding:2px 0}
+  .tramo{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;border:1px solid var(--linea);border-left:3px solid var(--log);border-radius:2px;padding:9px 10px;margin-bottom:8px}
+  .tramo .tit{grid-column:1/-1;font-family:'Barlow Semi Condensed',sans-serif;font-weight:600;font-size:12.5px;letter-spacing:.04em}
+  .tramo .tit small{color:var(--tenue);font-weight:500;letter-spacing:0}
+  .tramo label{display:block;font-family:'Barlow Semi Condensed',sans-serif;font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--tenue);margin-bottom:2px}
+  .tramo input,.tramo select{width:100%;border:1px solid var(--linea);border-radius:2px;padding:5px 7px;outline:none;font-size:12.5px}
+  .tramo input:focus{border-color:var(--log)}
+  .modal{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;background:rgba(43,43,43,.4);z-index:60;padding:34px 14px;overflow-y:auto}
+  .modal.on{display:flex}
+  .caja{background:var(--panel);width:min(560px,100%);border-radius:var(--radio);border-top:4px solid var(--c);box-shadow:0 12px 40px rgba(43,43,43,.28)}
+  .caja.ancha{width:min(900px,100%)}
+  .caja-cab{padding:13px 17px;border-bottom:1px solid var(--linea);display:flex;align-items:center}
+  .caja-cab h3{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  .caja-cue{padding:15px 17px;display:grid;grid-template-columns:1fr 1fr;gap:10px 13px}
+  .caja-cue.plano{display:block}
+  .ancho{grid-column:1/-1}
+  .g label{display:block;font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tenue);margin-bottom:3px}
+  .g input,.g select,.g textarea{width:100%;border:1px solid var(--linea);border-radius:var(--radio);padding:6px 8px;outline:none;background:#fff}
+  .g input:focus,.g select:focus,.g textarea:focus{border-color:var(--c)}
+  .g textarea{resize:vertical;min-height:58px;line-height:1.4}
+  .caja-pie{padding:11px 17px;border-top:1px solid var(--linea);display:flex;justify-content:flex-end;gap:7px;align-items:center}
+  .caja-pie .nota-rol{margin-right:auto;font-size:11.5px;color:var(--tenue)}
+  .pasos{display:flex;margin-bottom:14px;border:1px solid var(--linea);border-radius:var(--radio);overflow:hidden}
+  .paso{flex:1;padding:9px 11px;border-right:1px solid var(--linea)}.paso:last-child{border-right:none}
+  .paso .np{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--mgi)}
+  .paso .tp{font-size:12.5px;font-weight:600;margin:1px 0 2px}
+  .paso .dp{font-size:11.5px;color:var(--tenue);line-height:1.35}
+  .zona{border:2px dashed var(--linea);border-radius:var(--radio);padding:20px;text-align:center;background:#FAFBFA;margin-bottom:12px}
+  .zona.sobre{border-color:var(--mgi);background:#F2FAF5}
+  .zona .t{font-weight:600;margin-bottom:3px}.zona .d{font-size:12px;color:var(--tenue)}
+  .resumen{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .pill{font-family:'Barlow Semi Condensed',sans-serif;font-size:12px;font-weight:600;padding:3px 9px;border-radius:2px;border:1px solid}
+  .pill.ok{color:var(--mgi);border-color:#B8E0C6;background:#F1FAF4}
+  .pill.err{color:var(--rojo);border-color:#E8C4B8;background:#FBEFEB}
+  .pill.avi{color:#8A6A08;border-color:#EADCA8;background:#FCF6E4}
+  .scroll{max-height:260px;overflow-y:auto;border:1px solid var(--linea);border-radius:var(--radio);padding:0 8px}
+  .hojas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .hoja{border:1px solid var(--linea);border-left:3px solid var(--mgi);border-radius:2px;padding:8px 10px}
+  .hoja b{font-family:'Barlow Semi Condensed',sans-serif;font-size:12.5px;font-weight:600;letter-spacing:.04em}
+  .hoja span{display:block;font-size:11.5px;color:var(--tenue);line-height:1.35;margin-top:1px}
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--linea);margin-bottom:12px}
+  .tabs button{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:7px 12px;color:var(--tenue);border-bottom:3px solid transparent}
+  .tabs button.on{color:var(--tinta);border-bottom-color:var(--ac)}
+  .usr{display:flex;align-items:center;gap:8px;border:1px solid var(--linea);border-left:3px solid var(--c);border-radius:2px;padding:7px 9px;margin-bottom:6px}
+  .usr .nb{font-weight:600;font-size:13px;flex:1}
+  .usr .rl{font-family:'Barlow Semi Condensed',sans-serif;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:#fff;background:var(--c);padding:1px 6px;border-radius:2px}
+  .usr .lb{font-family:'Barlow Semi Condensed',sans-serif;font-size:11px;color:var(--tenue)}
+  .usr .quitar{color:var(--rojo);font-size:16px;line-height:1;padding:0 4px}
+  .cat-lista{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+  .cat-it{display:flex;align-items:center;gap:6px;border:1px solid var(--linea);border-radius:2px;padding:5px 7px}
+  .cat-it input{border:none;outline:none;flex:1;font-size:13px;background:none}
+  .cat-it .quitar{color:var(--rojo);font-size:16px;line-height:1;padding:0 4px}
+  .cat-add{display:flex;gap:6px}
+  .cat-add input{flex:1;border:1px solid var(--linea);border-radius:2px;padding:6px 8px;outline:none}
+  .aviso-rol{background:#FCF6E4;border:1px solid #EADCA8;color:#8A6A08;border-radius:2px;padding:7px 9px;font-size:12px;margin-bottom:12px;line-height:1.4}
+  .aviso{position:fixed;bottom:14px;left:50%;transform:translate(-50%,14px);opacity:0;background:var(--tinta);color:#fff;padding:8px 14px;border-radius:var(--radio);font-size:13px;z-index:80;pointer-events:none;transition:.18s;max-width:90vw;text-align:center}
+  .aviso.on{opacity:1;transform:translate(-50%,0)}
+  .oculto{display:none!important}
+  @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.kpi:last-child{grid-column:1/-1}.caja-cue,.adj-cols,.rejilla,.pasos,.hojas,.tramo{grid-template-columns:1fr;flex-direction:column}.buscador{display:none}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  @keyframes carga{0%{transform:translateX(-100%)}50%{transform:translateX(0)}100%{transform:translateX(100%)}}
+</style>
+</head>
+<body>
+<div id="indicadorCarga" style="display:none;position:fixed;top:0;left:0;right:0;height:3px;background:var(--mgi);z-index:100;animation:carga 1s infinite"></div>
+
+<header class="topbar">
+  <div><div class="logo">SEPRO<b>LAB</b></div><div class="sub">Control de equipos detenidos</div></div>
+  <nav class="nav"><button id="navTablero" class="on">Tablero</button><button id="navDash">Dashboard</button></nav>
+  <div class="buscador">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#8B928C" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+    <input id="q" type="search" placeholder="Folio, serie…" aria-label="Buscar">
+  </div>
+  <div class="sesion">
+    <span class="semi" style="font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#8B928C">Sesión</span>
+    <span id="nombreSesion" style="color:#fff;font-size:12.5px;font-weight:600;padding:0 4px"></span>
+  </div>
+  <button class="btn-i" id="btnUsuarios">Usuarios</button>
+  <button class="btn-i" id="btnCat">Catálogos</button>
+  <button class="btn-i" id="btnMasiva">Carga masiva</button>
+  <button class="btn-i" id="btnExportar">Exportar</button>
+  <button class="btn-p" id="btnNuevo">+ Ingreso</button>
+  <button class="btn-i" id="btnSalir">Cerrar sesión</button>
+</header>
+
+<section class="kpis" id="kpis"></section>
+<div class="filtros">
+  <label for="fLab">Laboratorio</label><select id="fLab"></select>
+  <label for="fCliente">Cliente</label><select id="fCliente"></select>
+  <label for="fMarca">Marca</label><select id="fMarca"></select>
+  <label for="fPrio">Prioridad</label><select id="fPrio"></select>
+  <div class="conteo" id="conteo"></div>
+</div>
+<main class="tablero" id="tablero"></main>
+<main class="dash oculto" id="dash"></main>
+<div class="velo" id="velo"></div>
+<aside class="cajon" id="cajon" role="dialog" aria-modal="true"></aside>
+
+<div class="modal" id="mNuevo" style="--c:var(--mgi)"><div class="caja">
+  <div class="caja-cab"><h3>Ingreso de equipo a laboratorio</h3><button class="cerrar" data-cierra="mNuevo">×</button></div>
+  <div class="caja-cue" id="formNuevo"></div>
+  <div class="caja-pie">
+    <span class="nota-rol">El ticket nace en MGI y solo MGI define su destino final.</span>
+    <button class="btn-a" data-cierra="mNuevo">Cancelar</button>
+    <button class="btn-a solido" id="guardar" style="--c:var(--mgi)">Registrar ingreso</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mExport" style="--c:var(--mgi)"><div class="caja">
+  <div class="caja-cab"><h3>Exportar a Excel</h3><button class="cerrar" data-cierra="mExport">×</button></div>
+  <div class="caja-cue plano" id="exportCue"></div>
+  <div class="caja-pie">
+    <span class="nota-rol">Un archivo .xlsx.</span>
+    <button class="btn-a" data-cierra="mExport">Cancelar</button>
+    <button class="btn-a solido" id="hacerExport" style="--c:var(--mgi)">Descargar .xlsx</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mCat" style="--c:var(--tinta)"><div class="caja">
+  <div class="caja-cab"><h3>Catálogos</h3><button class="cerrar" data-cierra="mCat">×</button></div>
+  <div class="caja-cue plano" id="catCue"></div>
+  <div class="caja-pie"><button class="btn-a" data-cierra="mCat">Cerrar</button></div>
+</div></div>
+
+<div class="modal" id="mUsuarios" style="--c:var(--tinta)"><div class="caja">
+  <div class="caja-cab"><h3>Gestión de usuarios</h3><button class="cerrar" data-cierra="mUsuarios">×</button></div>
+  <div class="caja-cue plano" id="usuariosCue"></div>
+  <div class="caja-pie"><span class="nota-rol">El alta y la baja de usuarios es exclusiva del Gerente.</span>
+    <button class="btn-a" data-cierra="mUsuarios">Cerrar</button></div>
+</div></div>
+
+<div class="modal" id="mTiempos" style="--c:var(--log)"><div class="caja">
+  <div class="caja-cab"><h3>Tiempos de traslado</h3><button class="cerrar" data-cierra="mTiempos">×</button></div>
+  <div class="caja-cue plano" id="tiemposCue"></div>
+  <div class="caja-pie">
+    <span class="nota-rol">Cambiar estas horas recalcula las horas imputadas a Logística.</span>
+    <button class="btn-a" data-cierra="mTiempos">Cancelar</button>
+    <button class="btn-a solido" id="guardarTiempos" style="--c:var(--log)">Guardar tiempos</button>
+  </div>
+</div></div>
+
+<div class="modal on" id="mLogin" style="--c:var(--mgi)"><div class="caja">
+  <div class="caja-cab"><h3>SEPROLAB · Iniciar sesión</h3></div>
+  <div class="caja-cue">
+    <div class="g ancho"><label>Correo electrónico</label><input id="loginCorreo" type="email" placeholder="tu.nombre@seprocesa.mx"></div>
+    <div class="g ancho"><label>Contraseña</label><input id="loginClave" type="password" placeholder="••••••••"></div>
+  </div>
+  <div class="caja-pie"><button class="btn-a solido" id="btnLogin" style="--c:var(--mgi)">Entrar</button></div>
+</div></div>
+
+<div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================================================
+   SEPROLAB — VERSIÓN EN LÍNEA
+   ============================================================ */
+
+/* ===================== CONEXIÓN CON EL SERVIDOR ===================== */
+var API = 'https://script.google.com/macros/s/AKfycbzRLgrxl8qgQ51Uv75TYizgFpnKFVEsfGSaTwKC0dlxpuQgRWBryUfENebuRcHoDZIUNg/exec';
+var SESION = { token:null, nombre:'', rol:'', area:'', lab:'' };
+
+async function llamar(accion, datos) {
+  document.getElementById('indicadorCarga').style.display = 'block';
+  var paquete = { accion:accion, token:SESION.token };
+  if (datos) { var ll = Object.keys(datos); for (var i = 0; i < ll.length; i++) paquete[ll[i]] = datos[ll[i]]; }
+  try {
+    var resp = await fetch(API, { method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(paquete) });
+    var res = await resp.json();
+    if (!res.ok && res.error === 'Sesión inválida o expirada') { cerrarSesion(); avisar('Tu sesión expiró.'); return null; }
+    return res;
+  } catch(err) { avisar('Error de conexión.'); console.error(err); return null; }
+  finally { document.getElementById('indicadorCarga').style.display = 'none'; }
+}
+
+/* ===================== ROLES ===================== */
+const ROLES = {
+  gerente:{t:'Gerente',areas:['MGI','LAB','LOG'],catalogo:'total',crear:true,masiva:true,revertir:true,usuarios:true,tiempos:true},
+  coord_mgi:{t:'Coordinador MGI',areas:['MGI'],catalogo:'editar',crear:true,masiva:true,revertir:true,usuarios:false,tiempos:true},
+  coord_lab:{t:'Coordinador Lab',areas:['LAB'],catalogo:'editar',crear:false,masiva:true,revertir:true,usuarios:false,tiempos:true},
+  coord_log:{t:'Coordinador Logística',areas:['LOG'],catalogo:'editar',crear:false,masiva:true,revertir:true,usuarios:false,tiempos:true},
+  analista:{t:'Analista MGI',areas:['MGI'],catalogo:'ninguno',crear:true,masiva:false,revertir:false,usuarios:false,tiempos:false},
+  engineer:{t:'Engineer',areas:['LAB'],catalogo:'ninguno',crear:false,masiva:false,revertir:false,usuarios:false,tiempos:false},
+  driver:{t:'Driver',areas:[],catalogo:'ninguno',crear:false,masiva:false,revertir:false,usuarios:false,tiempos:true},
+};
+
+/* ===================== DATOS ===================== */
+const LABS = ['CDMX','NDC','MDL','SCC','COEFICIENTE'];
+const AREAS = {MGI:'Mesa de Gestión (MGI)', LAB:'Laboratorio', LOG:'Logística'};
+let USUARIOS = [];
+let T = [];
+let CAT = { clientes:[], marcas:[], equipos:[], fallas:[], motivos_traslado:[] };
+
+const yo = () => ({ nombre:SESION.nombre, rol:SESION.rol, area:SESION.area, lab:SESION.lab });
+const perm = () => ROLES[SESION.rol] || ROLES['analista'];
+const puedeArea = a => perm().areas.includes(a);
+const nombresPorArea = (area, rol) => USUARIOS.filter(u=>u.area===area && (!rol || u.rol===rol)).map(u=>u.nombre);
+const analistas = () => nombresPorArea('MGI','analista');
+const engineers = () => USUARIOS.filter(u=>u.area==='LAB' && u.rol==='engineer').map(u=>u.nombre);
+const drivers = () => USUARIOS.filter(u=>u.area==='LOG').map(u=>u.nombre);
+
+const ETIQ_CAT = {clientes:'Clientes',marcas:'Marcas de equipo',equipos:'Modelos de equipo',fallas:'Fallas reportadas',motivos_traslado:'Motivos de traslado entre laboratorios'};
+
+/* ===================== CICLO DE VIDA ===================== */
+const FLUJO = {
+  registrado:{t:'Registrado',d:'MGI',n:'Equipo detenido, alta capturada'},
+  transito:{t:'En tránsito',d:'LOG',n:'De la sucursal al laboratorio'},
+  diagnostico:{t:'Diagnóstico',d:'LAB',n:'Recibido y en revisión técnica'},
+  traslado:{t:'Traslado',d:'LOG',n:'Viaja de un laboratorio a otro'},
+  cotizacion:{t:'Cotización',d:'MGI',n:'MGI arma la cotización'},
+  autorizacion:{t:'Autorización',d:'CLI',n:'En manos del cliente'},
+  reparacion:{t:'Reparación',d:'LAB',n:'Autorizada, en taller'},
+  pruebas:{t:'Pruebas',d:'LAB',n:'Verificación antes de entregar'},
+  asignacion:{t:'Asignación MGI',d:'MGI',n:'MGI decide: resguardo o regreso a sucursal'},
+  entrega:{t:'En entrega',d:'LOG',n:'En ruta a la sucursal, sin confirmar'},
+  cerrado:{t:'Cerrado',d:null,n:'Resguardado o entregado y confirmado'},
+};
+const AREA_COLOR = {MGI:'var(--mgi)',LAB:'var(--lab)',LOG:'var(--log)',CLI:'var(--cli)',null:'var(--fin)'};
+const AREA_NOM = {MGI:'MGI',LAB:'LAB',LOG:'Logística',CLI:'Cliente',null:'Fin'};
+const colorEstado = e => { const f = FLUJO[e]; return f ? AREA_COLOR[f.d] : 'var(--fin)'; };
+
+const H=3600000, D=86400000, ahora=()=>Date.now();
+const META_DIAS = {Alta:5, Media:10, Baja:20};
+const META_DIAG_H=24, META_COT_H=24, META_ASIG_H=12;
+
+/* ===================== RELOJES (protegidos) ===================== */
+const horasLog = k => (k.tramos||[]).reduce((s,x)=> s + ((x.llegada || ahora()) - (x.salida||ahora())), 0);
+
+function tiempos(k){
+  const kt = k.t || {MGI:0,LAB:0,CLI:0};
+  const t = {MGI:kt.MGI||0, LAB:kt.LAB||0, CLI:kt.CLI||0, LOG:horasLog(k)};
+  const fl = FLUJO[k.estado];
+  if(!fl) return {MGI:0,LAB:0,LOG:0,CLI:0,total:0,meta:10*D,vencido:false};
+  const d = fl.d;
+  if(d && d!=='LOG') t[d] += ahora() - (k.desde||k.alta||ahora());
+  const total = t.MGI+t.LAB+t.LOG+t.CLI;
+  const prio = k.prioridad || 'Media';
+  return {...t, total, meta:META_DIAS[prio]*D, vencido:total>META_DIAS[prio]*D};
+}
+
+function tiemposLab(k){
+  const tl = {...(k.tLab || {CDMX:0,NDC:0,MDL:0,SCC:0,COEFICIENTE:0})};
+  const fl = FLUJO[k.estado];
+  if(fl && fl.d==='LAB' && k.lab && tl[k.lab]!==undefined) tl[k.lab] += ahora() - (k.desde||k.alta||ahora());
+  return tl;
+}
+
+function dur(ms){
+  if(!ms || ms<0) ms=0;
+  const h=ms/H;
+  if(h<1) return Math.max(1,Math.round(h*60))+' min';
+  if(h<48) return (h<10?h.toFixed(1):Math.round(h))+' h';
+  return (h/24).toFixed(1)+' d';
+}
+
+const vivo = k => k.estado!=='cerrado';
+const enLab = k => ['diagnostico','reparacion','pruebas'].includes(k.estado);
+const traslados = k => (k.tramos||[]).filter(x=>x.tipo==='traslado');
+
+/* ===================== VISTA ===================== */
+const $ = s => document.querySelector(s);
+let filtro = {q:'',lab:'',cliente:'',marca:'',prio:''};
+let pantalla='tablero', sel=null, tAviso, tabUsr='MGI';
+const fecha = t => t ? new Date(t).toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '—';
+function avisar(x){const a=$('#aviso');a.textContent=x;a.classList.add('on');clearTimeout(tAviso);tAviso=setTimeout(()=>a.classList.remove('on'),3000);}
+
+function visibles(){
+  const q = filtro.q.toLowerCase().trim();
+  return T.filter(k =>
+    (!filtro.lab || k.lab===filtro.lab) &&
+    (!filtro.cliente || k.cliente===filtro.cliente) &&
+    (!filtro.marca || k.marca===filtro.marca) &&
+    (!filtro.prio || k.prioridad===filtro.prio) &&
+    (!q || ((k.folio||'')+(k.cliente||'')+(k.sitio||'')+(k.marca||'')+(k.modelo||'')+(k.serie||'')+(k.falla||'')+(k.lab||'')).toLowerCase().includes(q)));
+}
+const promedio = (a,f) => a.length ? a.reduce((s,k)=>s+f(k),0)/a.length : null;
+const fmt = v => v===null ? '—' : dur(v);
+
+/* ===================== KPI ===================== */
+const kpiBox = (rot,val,pie,alerta) =>
+  `<div class="kpi ${alerta?'alerta':''}"><div class="rot">${rot}</div><div class="val">${val}</div><div class="pie">${pie}</div></div>`;
+
+function pintarKPI(){
+  const v = visibles(), ab = v.filter(vivo);
+  const venc = ab.filter(k=>tiempos(k).vencido);
+  const tot = ab.reduce((s,k)=>s+tiempos(k).total,0);
+  const sMGI=ab.reduce((s,k)=>s+tiempos(k).MGI,0), sLAB=ab.reduce((s,k)=>s+tiempos(k).LAB,0), sLOG=ab.reduce((s,k)=>s+tiempos(k).LOG,0);
+  const enRuta = ab.filter(k=>['transito','traslado','entrega'].includes(k.estado));
+  $('#kpis').innerHTML =
+    kpiBox('Equipos detenidos',ab.length+`<small>/ ${v.length}</small>`,'Tickets abiertos')
+    +kpiBox('Detención promedio',ab.length?dur(tot/ab.length):'—','Del alta al cierre')
+    +kpiBox('Fuera de meta',venc.length,`Meta ${META_DIAS.Alta}/${META_DIAS.Media}/${META_DIAS.Baja} d por prioridad`,venc.length>0)
+    +kpiBox('MGI / Lab / Logística',tot?`${Math.round(sMGI/tot*100)}<small>/${Math.round(sLAB/tot*100)}/${Math.round(sLOG/tot*100)}%</small>`:'—','Reparto de la detención')
+    +kpiBox('En ruta',enRuta.length,'Tránsito, traslado o entrega',enRuta.length>0);
+}
+
+/* ===================== FILTROS ===================== */
+function llenarFiltros(){
+  const op = (sel,vals,etiq) => {
+    var lista = vals || [];
+    sel.innerHTML = `<option value="">${etiq||'Todos'}</option>` + lista.map(v=>`<option>${v}</option>`).join('');
+  };
+  op($('#fLab'),LABS,'Todos');
+  op($('#fCliente'),CAT.clientes||[],'Todos');
+  op($('#fMarca'),CAT.marcas||[],'Todas');
+  op($('#fPrio'),['Alta','Media','Baja'],'Todas');
+}
+$('#fLab').onchange = e => { filtro.lab=e.target.value; pintarTodo(); };
+$('#fCliente').onchange = e => { filtro.cliente=e.target.value; pintarTodo(); };
+$('#fMarca').onchange = e => { filtro.marca=e.target.value; pintarTodo(); };
+$('#fPrio').onchange = e => { filtro.prio=e.target.value; pintarTodo(); };
+$('#q').oninput = e => { filtro.q=e.target.value; pintarTodo(); };
+
+/* ===================== TABLERO ===================== */
+function pila(k, alto){
+  const x = tiempos(k), p = v => x.total ? v/x.total*100 : 0;
+  const fl = FLUJO[k.estado], d = fl ? fl.d : null;
+  return `<div class="pila" ${alto?'style="height:14px"':''}>
+    <span class="s-mgi ${d==='MGI'?'viva':''}" style="width:${p(x.MGI)}%"></span>
+    <span class="s-lab ${d==='LAB'?'viva':''}" style="width:${p(x.LAB)}%"></span>
+    <span class="s-log ${d==='LOG'?'viva':''}" style="width:${p(x.LOG)}%"></span>
+    <span class="s-cli ${d==='CLI'?'viva':''}" style="width:${p(x.CLI)}%"></span>
+  </div>`;
+}
+
+function tarjeta(k){
+  const x = tiempos(k);
+  const fl = FLUJO[k.estado], d = fl ? fl.d : null;
+  const miTramo = (k.tramos||[]).find(t=>!t.llegada);
+  const resp = d==='LAB' ? (k.engineer||'sin engineer')
+    : d==='MGI' ? (k.analista||'sin analista')
+    : d==='LOG' ? (miTramo?.driver||'sin driver') : 'cliente';
+  const mod = k.mod || {quien:'',t:ahora()};
+  return `<button class="tarjeta" style="--c:${colorEstado(k.estado)}" data-id="${k.id}">
+    <div class="t1l"><span class="folio">${k.folio||''}</span><span class="chip ${(k.prioridad||'media').toLowerCase()}">${k.prioridad||'Media'}</span>
+      <span class="chip lab">${k.estado==='traslado' ? (k.lab||'')+'→'+(k.labDestino||'') : k.estado==='entrega' ? (k.lab||'')+'→suc.' : k.lab||''}</span>
+      ${traslados(k).length?`<span class="chip re">${traslados(k).length}×</span>`:''}</div>
+    <span class="marca">${k.marca||''}</span>
+    <div class="t-eq">${k.modelo||''} · ${k.serie||''}</div>
+    <div class="t-fa">${k.falla||''}</div>
+    <div class="t-me"><b>${k.cliente||''}</b> · ${k.sitio||''} · ${resp}</div>
+    <div class="t-mod">Últ. mov.: ${mod.quien||'—'} · ${fecha(mod.t)}</div>
+    <div class="imput">${pila(k)}<span class="tot ${x.vencido?'largo':''}">${dur(x.total)}</span></div>
+  </button>`;
+}
+
+function pintarTablero(){
+  const v = visibles();
+  $('#tablero').innerHTML = Object.entries(FLUJO).map(([e,f])=>{
+    const ks = v.filter(k=>k.estado===e).sort((a,b)=>(a.alta||0)-(b.alta||0));
+    const c = colorEstado(e);
+    return `<section class="col">
+      <div class="col-cab" style="--c:${c}">
+        <div class="l1"><h2>${f.t}</h2><span class="area" style="--c:${c}">${AREA_NOM[f.d]}</span><span class="n">${ks.length}</span></div>
+        <div class="t2">${f.n}</div>
+      </div>
+      <div class="col-cuerpo">${ks.map(tarjeta).join('')||'<div class="vacio">Sin equipos</div>'}</div>
+    </section>`;
+  }).join('');
+  $('#conteo').textContent = `${v.length} equipo${v.length===1?'':'s'} · sesión: ${yo().nombre} (${perm().t})`;
+  document.querySelectorAll('.tarjeta').forEach(b=>b.onclick=()=>abrir(+b.dataset.id));
+}
+
+function pintarTodo(){ pintarKPI(); if(pantalla==='tablero') pintarTablero(); else pintarDash(); }
+
+/* ===================== NAVEGACIÓN ===================== */
+$('#navTablero').onclick = ()=>{ pantalla='tablero'; $('#navTablero').classList.add('on'); $('#navDash').classList.remove('on'); $('#tablero').classList.remove('oculto'); $('#dash').classList.add('oculto'); pintarTodo(); };
+$('#navDash').onclick = ()=>{ pantalla='dash'; $('#navDash').classList.add('on'); $('#navTablero').classList.remove('on'); $('#dash').classList.remove('oculto'); $('#tablero').classList.add('oculto'); pintarTodo(); };
+
+/* ===================== DASHBOARD (simplificado) ===================== */
+function pintarDash(){
+  const v = visibles(), ab = v.filter(vivo);
+  const g = {MGI:0,LAB:0,LOG:0,CLI:0};
+  ab.forEach(k=>{ const x=tiempos(k); g.MGI+=x.MGI; g.LAB+=x.LAB; g.LOG+=x.LOG; g.CLI+=x.CLI; });
+  const gt = g.MGI+g.LAB+g.LOG+g.CLI || 1;
+  $('#dash').innerHTML = `
+    <section>
+      <h2>Reparto de la detención <span>${dur(gt)} acumuladas en ${ab.length} equipos abiertos</span></h2>
+      <div class="barras">
+        <div class="pila" style="height:20px;margin-bottom:10px">
+          <span class="s-mgi" style="width:${g.MGI/gt*100}%"></span>
+          <span class="s-lab" style="width:${g.LAB/gt*100}%"></span>
+          <span class="s-log" style="width:${g.LOG/gt*100}%"></span>
+          <span class="s-cli" style="width:${g.CLI/gt*100}%"></span>
+        </div>
+        <div class="leyenda">
+          <span><i style="background:var(--mgi)"></i><b>MGI</b> ${dur(g.MGI)} · ${Math.round(g.MGI/gt*100)}%</span>
+          <span><i style="background:var(--lab)"></i><b>Laboratorios</b> ${dur(g.LAB)} · ${Math.round(g.LAB/gt*100)}%</span>
+          <span><i style="background:var(--log)"></i><b>Logística</b> ${dur(g.LOG)} · ${Math.round(g.LOG/gt*100)}%</span>
+          <span><i style="background:var(--cli)"></i><b>Cliente</b> ${dur(g.CLI)} · ${Math.round(g.CLI/gt*100)}%</span>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>Tickets abiertos por laboratorio</h2>
+      <div class="barras">
+        ${LABS.map(L=>{
+          const n = ab.filter(k=>k.lab===L).length;
+          const max = Math.max(...LABS.map(l=>ab.filter(k=>k.lab===l).length),1);
+          return `<div class="fila-b"><span class="et">${L}</span><div class="rb"><i class="mgi" style="width:${n/max*100}%"></i></div><span class="nm">${n} eq.</span></div>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
+/* ===================== TRANSICIONES ===================== */
+function transiciones(k){
+  const mover_lab = ['enviarLab','Enviar a otro laboratorio','LAB',null];
+  switch(k.estado){
+    case 'registrado':  return [['transito','Enviar a laboratorio','MGI',null]];
+    case 'transito':    return [['recibir','Registrar recepción en lab','LAB',null]];
+    case 'diagnostico': return [['diag','Solicitar cotización a MGI','LAB','diag'], mover_lab];
+    case 'traslado':    return [['recibirLab','Registrar recepción en destino','LAB',null]];
+    case 'cotizacion':  return [['cot','Enviar cotización al cliente','MGI','cot']];
+    case 'autorizacion':return [['autoriza','Registrar autorización','MGI',null],['rechaza','Registrar no autorización','MGI',null]];
+    case 'reparacion':  return [['pruebas','Pasar a pruebas','LAB',null], mover_lab];
+    case 'pruebas':     return [['asignar','Enviar a asignación MGI','LAB',null], mover_lab];
+    case 'asignacion':  return [['resguardo','Resguardo · cerrar ticket','MGI','ods_rec'],['sucursal','Regreso a sucursal','MGI',null]];
+    case 'entrega':     return [['confirmar','Confirmar entrega en sucursal','LOG','ods_ent']];
+    default:            return [];
+  }
+}
+
+/* ===================== MOVER ESTADO (envía al servidor) ===================== */
+async function mover(k, tr){
+  const [clave, etiqueta, area, req] = tr;
+  if(!puedeArea(area)){ avisar(`Esta acción corresponde a ${AREA_NOM[area]}. Tu rol es ${perm().t}.`); return; }
+
+  let datosExtra = {};
+  if(clave==='transito'){
+    const dr = prompt(`Driver que recolecta (${drivers().join(', ')}):`, drivers()[0]);
+    if(dr===null) return; datosExtra.driver = dr;
+  }
+  if(clave==='recibir'){
+    const eng = prompt(`Engineer que recibe (${engineers().join(', ')}):`, engineers()[0]);
+    if(!eng) return; datosExtra.engineer = eng;
+  }
+  if(clave==='enviarLab'){
+    const dest = prompt(`Laboratorio destino (${LABS.filter(l=>l!==k.lab).join(', ')}):`, LABS.find(l=>l!==k.lab));
+    if(!dest||!LABS.includes(dest)||dest===k.lab){ avisar('Laboratorio inválido.'); return; }
+    const motivo = prompt(`Motivo del traslado:`, (CAT.motivos_traslado||[])[0]||'');
+    if(!motivo) return;
+    const dr = prompt(`Driver (${drivers().join(', ')}):`, drivers()[0]) || '';
+    datosExtra.labDestino=dest; datosExtra.motivo=motivo; datosExtra.driver=dr;
+  }
+  if(clave==='recibirLab'){
+    const eng = prompt(`Engineer que recibe (${engineers().join(', ')}):`, engineers()[0]);
+    if(!eng) return; datosExtra.engineer = eng;
+  }
+  if(clave==='sucursal'){
+    const dr = prompt(`Driver que entrega (${drivers().join(', ')}):`, drivers()[0]) || '';
+    datosExtra.driver = dr;
+  }
+
+  avisar('Procesando: ' + etiqueta + '...');
+  const resp = await llamar('moverEstado', {
+    folio:k.folio, transicion:clave,
+    driver:datosExtra.driver||'', engineer:datosExtra.engineer||'',
+    labDestino:datosExtra.labDestino||'', motivo:datosExtra.motivo||''
+  });
+  if(!resp||!resp.ok){ avisar(resp ? resp.error : 'Error al mover el ticket'); return; }
+  cerrarCajon();
+  await recargar();
+  avisar(`${k.folio} · ${resp.nuevoEstado}`);
+}
+
+/* ===================== REVERTIR (envía al servidor) ===================== */
+async function revertir(k){
+  if(!perm().revertir){ avisar('Solo Coordinadores y Gerente pueden revertir.'); return; }
+  const resp = await llamar('revertir', { folio:k.folio });
+  if(!resp||!resp.ok){ avisar(resp ? resp.error : 'Error al revertir'); return; }
+  cerrarCajon();
+  await recargar();
+  avisar(`${k.folio} · revertido a ${resp.nuevoEstado}`);
+}
+
+/* ===================== DETALLE ===================== */
+const ADJ = {
+  diag:{tit:'Diagnósticos',area:'LAB',c:'var(--lab)',q:'Los carga el laboratorio para pedir cotización'},
+  cot:{tit:'Cotizaciones',area:'MGI',c:'var(--mgi)',q:'Las carga MGI a partir del diagnóstico'},
+  ods_rec:{tit:'ODS de recolección',area:'MGI',c:'var(--mgi)',q:'Obligatoria para cerrar por resguardo'},
+  ods_ent:{tit:'ODS de entrega',area:'LOG',c:'var(--log)',q:'Obligatoria para confirmar la entrega en sucursal'},
+};
+
+function bloqueAdj(k, tipo){
+  const A=ADJ[tipo], lista=(k.adj||{})[tipo]||[], permiso=puedeArea(A.area);
+  const estadoArea = FLUJO[k.estado] ? FLUJO[k.estado].d : null;
+  return `<div class="adj" style="--c:${A.c}">
+    <h4>${A.tit}</h4><div class="q">${A.q}</div>
+    ${lista.map(a=>{
+      const puedeVer = a.url ? true : false;
+      const puedeDescargar = a.urlDescarga ? true : false;
+      const puedeBorrar = permiso && a.quienSubio === yo().nombre && estadoArea === A.area.substring(0,3);
+      return `<div class="arch">
+        <span class="ic" style="--c:${A.c}">${a.tipo||'PDF'}</span>
+        <span class="nm">${a.n||'archivo'}</span>
+        <span class="mt">${a.quienSubio||a.q||''}</span>
+        ${puedeVer ? `<a class="ver" href="${a.url}" target="_blank" rel="noopener">Ver</a>` : ''}
+        ${puedeDescargar ? `<a class="ver" href="${a.urlDescarga}" target="_blank" rel="noopener" style="border-color:var(--mgi);color:var(--mgi)">Descargar</a>` : ''}
+        ${!puedeVer && !puedeDescargar ? `<span class="ver off">Sin archivo</span>` : ''}
+        ${puedeBorrar ? `<button class="ver" style="border-color:var(--rojo);color:var(--rojo);cursor:pointer;background:#fff" data-borra="${tipo}" data-nombre="${a.n}">Borrar</button>` : ''}
+      </div>`;
+    }).join('')||'<div class="sin">Sin archivos.</div>'}
+    <button class="subir" data-sube="${tipo}" ${permiso?'':'disabled'}>
+      ${permiso?'+ Cargar PDF o imagen':`Solo ${AREA_NOM[A.area]} puede cargar`}</button></div>`;
+}
+
+const hito = (hecho,pc,t1,t2) =>
+  `<div class="hito ${hecho?'hecho':'pend'}" style="--pc:${pc}">
+    <div class="riel"><span class="punto"></span><span class="hilo"></span></div>
+    <div><div class="t1">${t1}</div><div class="t2">${t2}</div></div></div>`;
+
+function abrir(id){
+  sel = T.find(k=>k.id===id); const k=sel; if(!k) return;
+  const x=tiempos(k), c=colorEstado(k.estado);
+  const pc = p => x.total ? Math.round(p/x.total*100)+'%' : '0%';
+  const trs=transiciones(k), permitidas=trs.filter(t=>puedeArea(t[2]));
+  const mod = k.mod || {quien:'',rol:'',t:ahora(),accion:''};
+  const bits = k.bit || [];
+
+  $('#cajon').style.setProperty('--c',c);
+  $('#cajon').innerHTML = `
+    <div class="cajon-cab" style="--c:${c}">
+      <div class="l1">
+        <span class="folio">${k.folio||''}</span>
+        <span class="area" style="--c:${c}">${(FLUJO[k.estado]||{}).t||k.estado}</span>
+        <span class="chip ${(k.prioridad||'media').toLowerCase()}">${k.prioridad||'Media'}</span>
+        <span class="chip lab">${k.lab||''}</span>
+        <button class="cerrar" id="xCajon">×</button>
+      </div>
+      <h3>${k.marca||''} ${k.modelo||''} · ${k.serie||''}</h3>
+      <div class="sub2">${k.falla||''} — ${k.cliente||''}, ${k.sitio||''}</div>
+    </div>
+    <div class="cuerpo">
+      <div class="auditoria">
+        <b>Última modificación:</b> ${mod.quien||'—'} <span>(${mod.rol||'—'})</span> · ${fecha(mod.t)}<br>
+        <span>${mod.accion||'—'}</span>
+      </div>
+      <div class="seccion">Detención imputada <span>${dur(x.total)} totales</span></div>
+      <div class="desglose">
+        ${pila(k,true)}
+        <div class="leyenda">
+          <span><i style="background:var(--mgi)"></i><b>MGI</b> ${dur(x.MGI)} (${pc(x.MGI)})</span>
+          <span><i style="background:var(--lab)"></i><b>Lab</b> ${dur(x.LAB)} (${pc(x.LAB)})</span>
+          <span><i style="background:var(--log)"></i><b>Log</b> ${dur(x.LOG)} (${pc(x.LOG)})</span>
+          <span><i style="background:var(--cli)"></i><b>Cli</b> ${dur(x.CLI)} (${pc(x.CLI)})</span>
+        </div>
+      </div>
+      ${(k.tramos||[]).length?`
+      <div class="seccion">Tramos de logística <span>${k.tramos.length} tramo${k.tramos.length===1?'':'s'}</span></div>
+      <div class="bit">${k.tramos.map(t=>`<div class="nota" style="--c:var(--log)">
+        <div class="cab"><b>${t.de||''} → ${t.a||''}</b><span>${t.tipo||''}</span><span>${t.driver||'sin driver'}</span></div>
+        <div class="cue">${fecha(t.salida)} → ${t.llegada?fecha(t.llegada):'en ruta'} · ${dur((t.llegada||ahora())-(t.salida||ahora()))}${t.motivo?' · '+t.motivo:''}</div>
+      </div>`).join('')}</div>`:''}
+      <div class="rejilla">
+        <div class="campo"><div class="rot">Laboratorio</div><div class="dato">${k.lab||'—'}</div></div>
+        <div class="campo"><div class="rot">Engineer</div><div class="dato">${k.engineer||'Sin asignar'}</div></div>
+        <div class="campo"><div class="rot">Analista</div><div class="dato">${k.analista||'—'}</div></div>
+        <div class="campo"><div class="rot">Destino</div><div class="dato">${k.destino||'Sin definir'}</div></div>
+        <div class="campo"><div class="rot">Alta</div><div class="dato">${fecha(k.alta)}</div></div>
+        <div class="campo"><div class="rot">Recepción</div><div class="dato">${fecha(k.recepcion)}</div></div>
+      </div>
+      <div class="seccion">Adjuntos</div>
+      <div class="adj-cols">${bloqueAdj(k,'diag')}${bloqueAdj(k,'cot')}${bloqueAdj(k,'ods_rec')}${bloqueAdj(k,'ods_ent')}</div>
+      <div class="seccion">Bitácora <span>${bits.length} movimientos</span></div>
+      <div class="bit">${bits.slice().reverse().map(n=>`
+        <div class="nota" style="--c:${c}"><div class="cab"><b>${n.q||''}</b><span>${fecha(n.t)}</span></div>
+        <div class="cue">${n.x||''}</div></div>`).join('')||'<div class="vacio">Sin movimientos.</div>'}</div>
+      <div class="seccion">Acciones</div>
+      <div class="acciones">
+        ${trs.map(t=>`<button class="btn-a ${t[0]==='rechaza'?'peligro':'solido'}"
+          style="--c:${AREA_COLOR[t[2]]}" data-tr="${t[0]}" ${puedeArea(t[2])?'':'disabled'}>${t[1]}</button>`).join('')}
+        <button class="btn-a peligro" id="btnRevertir" ${perm().revertir?'':'disabled'}>Revertir</button>
+        ${!trs.length?'<span class="nopuede">Ticket cerrado.</span>':''}
+        ${trs.length&&!permitidas.length?`<span class="nopuede">La siguiente acción corresponde a ${AREA_NOM[trs[0][2]]}.</span>`:''}
+      </div>
+    </div>`;
+  $('#cajon').classList.add('on'); $('#velo').classList.add('on');
+  $('#xCajon').onclick = cerrarCajon;
+  $('#btnRevertir').onclick = ()=>revertir(k);
+  document.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>mover(k, trs.find(t=>t[0]===b.dataset.tr)));
+  document.querySelectorAll('[data-sube]').forEach(b=>b.onclick=()=>subir(k, b.dataset.sube));
+  document.querySelectorAll('[data-borra]').forEach(b=>b.onclick=()=>borrarAdj(k, b.dataset.borra, b.dataset.nombre));
+}
+
+function cerrarCajon(){ $('#cajon').classList.remove('on'); $('#velo').classList.remove('on'); sel=null; }
+
+/* ===================== SUBIR ADJUNTOS (envía al servidor) ===================== */
+async function borrarAdj(k, tipo, nombre){
+  if(!confirm('¿Borrar "'+nombre+'"? Esta acción no se puede deshacer.')) return;
+  avisar('Borrando '+nombre+'...');
+  const resp = await llamar('borrarAdjunto', {
+    folio: k.folio,
+    serie: k.serie,
+    nombreArchivo: nombre
+  });
+  if(!resp||!resp.ok){ avisar(resp?resp.error:'Error al borrar'); return; }
+  cerrarCajon();
+  await recargar();
+  avisar('Archivo borrado: '+nombre);
+}
+async function subir(k, tipo){
+  const A=ADJ[tipo];
+  if(!puedeArea(A.area)){ avisar(`Solo ${AREA_NOM[A.area]} puede cargar.`); return; }
+  const inp=document.createElement('input');
+  inp.type='file'; inp.accept='.pdf,.png,.jpg,.jpeg';
+  inp.onchange = async () => {
+    const f=inp.files[0]; if(!f) return;
+
+    if(f.size > 10*1024*1024){ avisar('Máximo 10 MB.'); return; }
+
+    avisar('Subiendo '+f.name+'...');
+
+    // Convertir el archivo a base64
+    const base64 = await new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onload = () => res(reader.result.split(',')[1]);
+      reader.onerror = () => rej(new Error('Error al leer el archivo'));
+      reader.readAsDataURL(f);
+    });
+
+    const resp = await llamar('subirAdjunto', {
+      folio:k.folio, serie:k.serie, tipo:A.tit,
+      nombreArchivo:f.name, formato:f.name.split('.').pop().toUpperCase(),
+      base64: base64
+    });
+    if(!resp||!resp.ok){ avisar(resp?resp.error:'Error al subir'); return; }
+    cerrarCajon(); await recargar();
+    avisar('Archivo subido: '+f.name);
+  };
+  inp.click();
+}
+
+/* ===================== ALTA (envía al servidor) ===================== */
+function pintarFormNuevo(){
+  const op = a => (a||[]).map(x=>`<option>${x}</option>`).join('');
+  $('#formNuevo').innerHTML = `
+    <div class="g"><label>Cliente</label><select id="nCliente">${op(CAT.clientes)}</select></div>
+    <div class="g"><label>Sucursal / sitio</label><input id="nSitio" placeholder="Suc. 4471 Polanco"></div>
+    <div class="g"><label>Laboratorio destino</label><select id="nLab">${op(LABS)}</select></div>
+    <div class="g"><label>Analista responsable</label><select id="nAnalista">${op(analistas())}</select></div>
+    <div class="g"><label>Marca</label><select id="nMarca">${op(CAT.marcas)}</select></div>
+    <div class="g"><label>Modelo</label><select id="nModelo">${op(CAT.equipos)}</select></div>
+    <div class="g"><label>Número de serie</label><input id="nSerie" placeholder="83A-0912"></div>
+    <div class="g"><label>Prioridad</label><select id="nPrio"><option>Alta</option><option selected>Media</option><option>Baja</option></select></div>
+    <div class="g ancho"><label>Falla reportada</label><select id="nFalla">${op(CAT.fallas)}</select></div>
+    <div class="g ancho"><label>Detalle del reporte</label><textarea id="nDesc" placeholder="Qué reporta la sucursal, qué se observó."></textarea></div>`;
+}
+
+$('#btnNuevo').onclick = ()=>{
+  if(!perm().crear){ avisar('Solo MGI da de alta ingresos.'); return; }
+  pintarFormNuevo(); $('#mNuevo').classList.add('on');
+};
+
+$('#guardar').onclick = async ()=>{
+  const serie = $('#nSerie').value.trim();
+  if(!serie){ $('#nSerie').focus(); avisar('El número de serie es obligatorio.'); return; }
+  const btn=$('#guardar'); btn.disabled=true; btn.textContent='Registrando...';
+  const resp = await llamar('crearTicket', {
+    cliente:$('#nCliente').value, sucursal:$('#nSitio').value.trim(), laboratorio:$('#nLab').value,
+    marca:$('#nMarca').value, modelo:$('#nModelo').value, serie:serie,
+    falla:$('#nFalla').value, prioridad:$('#nPrio').value,
+    analista:$('#nAnalista').value, detalle:$('#nDesc').value.trim()
+  });
+  btn.disabled=false; btn.textContent='Registrar ingreso';
+  if(!resp||!resp.ok){ avisar(resp?resp.error:'Error al crear el ticket'); return; }
+  $('#mNuevo').classList.remove('on');
+  await recargar();
+  avisar(`${resp.folio} registrado. El reloj de detención corre a cargo de MGI.`);
+};
+
+/* ===================== EXPORTAR ===================== */
+$('#btnExportar').onclick = ()=>{
+  $('#exportCue').innerHTML = '<div class="aviso-rol" style="background:#EFF4F8;border-color:#BFD2E0;color:#27506E">Se exportarán los tickets actuales del tablero.</div>';
+  $('#mExport').classList.add('on');
+};
+$('#hacerExport').onclick = ()=>{
+  const v = visibles();
+  const wb = XLSX.utils.book_new();
+  const rows = [['Folio','Estado','Cliente','Sucursal','Laboratorio','Marca','Modelo','Serie','Falla','Prioridad','Analista','Engineer']];
+  v.forEach(k=>rows.push([k.folio,k.estado,k.cliente,k.sitio,k.lab,k.marca,k.modelo,k.serie,k.falla,k.prioridad,k.analista,k.engineer]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Tickets');
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  XLSX.writeFile(wb, `SEPROLAB_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.xlsx`);
+  $('#mExport').classList.remove('on');
+  avisar(`${v.length} tickets exportados.`);
+};
+
+/* ===================== USUARIOS ===================== */
+function pintarUsuarios(){
+  const lista = USUARIOS.filter(u=>u.area===tabUsr);
+  $('#usuariosCue').innerHTML = `
+    <div class="tabs" style="--ac:var(--mgi)">
+      <button class="${tabUsr==='MGI'?'on':''}" data-tab="MGI">MGI</button>
+      <button class="${tabUsr==='LAB'?'on':''}" data-tab="LAB">Laboratorio</button>
+      <button class="${tabUsr==='LOG'?'on':''}" data-tab="LOG">Logística</button>
+    </div>
+    ${lista.map(u=>`<div class="usr" style="--c:${AREA_COLOR[u.area]||'var(--tinta)'}">
+      <span class="nb">${u.nombre||''}</span>
+      <span class="rl" style="--c:${AREA_COLOR[u.area]||'var(--tinta)'}">${(ROLES[u.rol]||{}).t||u.rol}</span>
+      ${u.lab?`<span class="lb">${u.lab}</span>`:''}
+    </div>`).join('')||'<div class="vacio">Sin usuarios en esta área.</div>'}`;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ tabUsr=b.dataset.tab; pintarUsuarios(); });
+}
+$('#btnUsuarios').onclick = ()=>{ pintarUsuarios(); $('#mUsuarios').classList.add('on'); };
+
+/* ===================== CATÁLOGOS ===================== */
+$('#btnCat').onclick = ()=>{
+  $('#catCue').innerHTML = Object.entries(CAT).map(([k,vals])=>`
+    <div class="seccion">${ETIQ_CAT[k]||k} <span>${(vals||[]).length} valores</span></div>
+    <div class="cat-lista">${(vals||[]).map(v=>`<div class="cat-it"><input value="${v}" disabled></div>`).join('')}</div>
+  `).join('');
+  $('#mCat').classList.add('on');
+};
+
+/* ===================== CERRAR MODALES ===================== */
+document.querySelectorAll('[data-cierra]').forEach(b=>b.onclick=()=>{ $('#'+b.dataset.cierra).classList.remove('on'); });
+$('#velo').onclick = cerrarCajon;
+
+/* ============================================================
+   LOGIN Y ARRANQUE
+   ============================================================ */
+$('#btnLogin').onclick = async ()=>{
+  const correo=$('#loginCorreo').value.trim(), clave=$('#loginClave').value;
+  if(!correo||!clave){ avisar('Escribe correo y contraseña.'); return; }
+  const resp = await llamar('login', {correo, clave});
+  if(!resp||!resp.ok){ avisar(resp?resp.error:'Error de conexión'); return; }
+  SESION = {token:resp.token, nombre:resp.nombre, rol:resp.rol, area:resp.area, lab:resp.lab};
+  localStorage.setItem('seprolab_sesion', JSON.stringify(SESION));
+  $('#mLogin').classList.remove('on');
+  await iniciarApp();
+};
+
+$('#btnSalir').onclick = ()=>{ cerrarSesion(); avisar('Sesión cerrada.'); };
+
+function cerrarSesion(){
+  SESION={token:null,nombre:'',rol:'',area:'',lab:''};
+  localStorage.removeItem('seprolab_sesion');
+  $('#mLogin').classList.add('on');
+}
+
+async function recargar(){
+  const resp = await llamar('listarTickets',{});
+  if(resp&&resp.ok){ T=resp.tickets; pintarTodo(); }
+}
+
+async function iniciarApp(){
+  const tResp = await llamar('listarTickets',{});
+  if(tResp&&tResp.ok) T=tResp.tickets;
+  const cResp = await llamar('listarCatalogos',{});
+  if(cResp&&cResp.ok) CAT=cResp.catalogos;
+  const uResp = await llamar('listarUsuarios',{});
+  if(uResp&&uResp.ok) USUARIOS=uResp.usuarios;
+  $('#nombreSesion').textContent = SESION.nombre+' ('+perm().t+')';
+  llenarFiltros(); pintarTodo();
+  avisar('Bienvenido, '+SESION.nombre);
+}
+
+(async function(){
+  const guardada = localStorage.getItem('seprolab_sesion');
+  if(guardada){
+    SESION = JSON.parse(guardada);
+    const resp = await llamar('listarTickets',{});
+    if(resp&&resp.ok){ T=resp.tickets; $('#mLogin').classList.remove('on'); await iniciarApp(); return; }
+    localStorage.removeItem('seprolab_sesion');
+    SESION={token:null,nombre:'',rol:'',area:'',lab:''};
+  }
+  $('#mLogin').classList.add('on');
+})();
+</script>
+</body>
+</html>
